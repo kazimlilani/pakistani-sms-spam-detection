@@ -1,0 +1,13 @@
+Dashboard URL
+=============
+http://127.0.0.1:5000/
+
+How to use:
+1. Double-click start_windows.bat (or run: .venv\Scripts\python.exe run_server.py).
+2. The browser opens automatically.
+3. You can also double-click OPEN_DASHBOARD.url while the server is running.
+
+The server is local to this computer. To let another device on the same
+network open it, run:
+    .venv\Scripts\python.exe run_server.py --host 0.0.0.0 --port 5000
+and use this computer's LAN IP address in the browser.

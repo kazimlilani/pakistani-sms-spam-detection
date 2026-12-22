@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pakistani SMS Spam Detection — Python Backend Lab</title>
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#playground">Skip to the playground</a>
+
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a class="brand" href="/">
+        <span class="brand-mark">SMS</span>
+        <span class="brand-copy">
+          <strong>Pakistani SMS Spam Detection</strong>
+          <small>Python backend · Flask + scikit-learn</small>
+        </span>
+      </a>
+      <nav class="nav-links" aria-label="Main navigation">
+        <a href="#playground">Playground</a>
+        <a href="#metrics">Metrics</a>
+        <a href="#tfidf-vocab">TF-IDF vocab</a>
+        <a href="#backend">Python backend</a>
+        <a href="#data">Data</a>
+      </nav>
+      <span class="api-status" id="apiStatus"><span class="status-dot pending" id="apiStatusDot"></span><span id="apiStatusText">Connecting…</span></span>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <span class="eyebrow">Text Classification Lecture · Spam Checker</span>
+          <h1>Pakistani SMS Spam Detection</h1>
+          <p class="subtitle">Python backend lab for Naive Bayes, Logistic Regression and Linear SVM</p>
+          <p class="lede">
+            This page is served by a local Flask API. Every prediction, probability, weight,
+            bias and explanation you see is calculated by Python and scikit-learn — the
+            browser only displays the JSON response.
+          </p>
+          <div class="hero-actions">
+            <a class="button button-primary" href="#playground">Try a prediction</a>
+            <a class="button button-ghost" href="/download/labeled">Download labelled CSV</a>
+          </div>
+        </div>
+        <aside class="stack-card" aria-label="Model stack">
+          <div class="stack-label">Live Python pipeline</div>
+          <div class="stack-row">
+            <span class="stack-icon nb">NB</span>
+            <div><strong>Multinomial Naive Bayes</strong><small>CountVectorizer · Laplace smoothing</small></div>
+            <span class="pill">Bag of Words</span>
+          </div>
+          <div class="stack-row">
+            <span class="stack-icon lr">LR</span>
+            <div><strong>Logistic Regression</strong><small>TfidfVectorizer · sigmoid</small></div>
+            <span class="pill">TF-IDF</span>
+          </div>
+          <div class="stack-row">
+            <span class="stack-icon svm">SVM</span>
+            <div><strong>Linear SVM</strong><small>LinearSVC · calibrated confidence</small></div>
+            <span class="pill">TF-IDF</span>
+          </div>
+        </aside>
+      </div>
+      <div class="container hero-stats">
+        <div class="hero-stat"><strong id="statLabeled">100</strong><span>labelled SMS messages</span></div>
+        <div class="hero-stat"><strong id="statBalance">50 / 50</strong><span>spam / not spam</span></div>
+        <div class="hero-stat"><strong id="statSplit">60 / 20 / 20</strong><span>train / validation / test</span></div>
+        <div class="hero-stat"><strong>5-fold</strong><span>stratified cross-validation</span></div>
+      </div>
+    </section>
+
+    <div class="container main-content">
+      <section class="section" id="playground">
+        <div class="section-head">
+          <div>
+            <span class="eyebrow">Section A · Model prediction playground</span>
+            <h2>Test the Python API with your own SMS</h2>
+            <p>Pick one model for a focused explanation, or keep all three selected to compare predictions side by side.</p>
+          </div>
+          <span class="tag tag-green" id="modelBadge">3 Python models · 6-step workflow</span>
+        </div>
+
+        <div class="playground-card">
+          <div class="composer">
+            <label class="field-label" for="messageInput">Message <span id="charCount">0 / 1200</span></label>
+            <textarea id="messageInput" maxlength="1200" spellcheck="false">Congratulations! You have won Rs. 50,000 through a special prize scheme. Claim now.</textarea>
+
+            <div class="sample-label">Classroom samples</div>
+            <div class="sample-row" id="sampleButtons">
+              <button class="sample-button" type="button" data-sample="spam">Obvious spam</button>
+              <button class="sample-button" type="button" data-sample="chat">Normal chat</button>
+              <button class="sample-button" type="button" data-sample="lunch">Tricky: “Is lunch free today?”</button>
+              <button class="sample-button" type="button" data-sample="polite">Polite spam</button>
+              <button class="sample-button" type="button" data-sample="urdu">Urdu script</button>
+            </div>
+            <p class="sample-hint">The Urdu-script sample is deliberately a vocabulary stress test: the Python explanation lists any words the model has never seen.</p>
+
+            <div class="model-picker">
+              <span class="sample-label" style="margin:0">Models</span>
+              <label class="model-check"><input type="checkbox" value="naive_bayes" checked><span class="check-name">Naive Bayes</span><span class="check-type">BoW</span></label>
+              <label class="model-check"><input type="checkbox" value="logistic_regression" checked><span class="check-name">Logistic Regression</span><span class="check-type">TF-IDF</span></label>
+              <label class="model-check"><input type="checkbox" value="linear_svm" checked><span class="check-name">Linear SVM</span><span class="check-type">TF-IDF</span></label>
+              <button class="link-button" id="toggleModels" type="button">Clear all</button>
+            </div>
+
+            <div class="composer-actions">
+              <button class="button button-primary" id="predictButton" type="button">Run Python prediction</button>
+              <span class="request-note"><span class="method">POST</span> /api/predict</span>
+            </div>
+          </div>
+
+          <div class="result-meta" id="resultMeta">
+            <span class="status-dot pending"></span>
+            <span>Waiting for a message. The Python models are ready when the API indicator is green.</span>
+          </div>
+          <div class="results" id="results">
+            <div class="empty-state">
+              <div class="empty-icon">λ</div>
+              <h3>No prediction yet</h3>
+              <p>Type a message or choose a classroom sample, then click <strong>Run Python prediction</strong>.
+                Each selected model returns a label, confidence percentage and a full six-step calculation workflow below the result cards.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="card tfidf-message-card" id="currentMessageVector" aria-labelledby="currentMessageVectorTitle">
+          <div class="card-head vocab-head">
+            <div>
+              <span class="eyebrow">Current message in TF-IDF space</span>
+              <h3 id="currentMessageVectorTitle">Current message — TF-IDF vector plot</h3>
+              <p>The actual vector produced by the fitted <code>TfidfVectorizer</code> for the message in the input box. <strong>X-axis:</strong> vocabulary feature index <code>j</code> (0–186). <strong>Y-axis:</strong> L2-normalised TF-IDF value <code>x_j</code>. Non-zero coordinates are stems; zero coordinates sit on the x-axis.</p>
+            </div>
+            <div class="vocab-actions">
+              <span class="tag tag-blue" id="currentVectorSummary">loading…</span>
+              <button class="button button-ghost button-small" id="currentVectorRefresh" type="button">Update vector from input</button>
+            </div>
+          </div>
+          <div class="vector-message-preview" id="currentVectorMessage"></div>
+          <div class="vocab-meta vector-meta" id="currentVectorMeta" aria-live="polite"></div>
+          <div class="vector-plot-wrap" id="currentVectorPlotWrap">
+            <p class="small-note">Loading the current message's TF-IDF vector…</p>
+          </div>
+          <details class="vocab-raw vector-raw" id="currentVectorRaw">
+            <summary>Show active terms and complete 187-value dense vector</summary>
+            <div class="vector-details-grid">
+              <div>
+                <div class="vocab-raw-label">Non-zero coordinates (active features in this message)</div>
+                <div class="table-wrap vector-active-wrap" id="currentVectorActiveWrap"></div>
+              </div>
+              <div>
+                <div class="vocab-raw-label">Complete dense vector <code>x[0..186]</code> — zeros included</div>
+                <pre class="vocab-raw-pre" id="currentVectorDense"></pre>
+              </div>
+            </div>
+          </details>
+          <p class="small-note" id="currentVectorNote"></p>
+        </div>
+      </section>
+
+      <section class="section" id="metrics">
+        <div class="section-head">
+          <div>
+            <span class="eyebrow">Measured in Python</span>
+            <h2>Model Evaluation Metrics</h2>
+            <p>Accuracy, Precision, Recall, F1-score and Errors calculated from actual predictions on the labeled evaluation records: the original held-out test split plus documented supplementary labeled challenge records. The 50 unlabeled messages are never used to compute these metrics.</p>
+          </div>
+          <span class="tag" id="generatedTag">loading…</span>
+        </div>
+
+        <div class="card eval-dashboard" id="nbEvaluationCard" aria-labelledby="nbEvaluationTitle">
+          <div class="eval-dashboard-head">
+            <div>
+              <span class="eyebrow">Actual labeled evaluation results</span>
+              <h3 id="nbEvaluationTitle">Naive Bayes — Evaluation Metrics Dashboard</h3>
+              <p id="nbEvalSubtitle">Scored from actual Naive Bayes predictions on the labeled evaluation records.</p>
+            </div>
+            <div class="eval-actions">
+              <button class="button button-ghost button-small" id="refreshEvaluationBtn" type="button">Refresh evaluation</button>
+              <span class="eval-refresh-note" id="evalRefreshNote" role="status" aria-live="polite"></span>
+            </div>
+          </div>
+
+          <div class="nb-metric-grid" id="nbMetricTiles" aria-live="polite">
+            <div class="metric-tile accuracy"><span class="metric-label">Accuracy</span><strong>—</strong><small>loading…</small></div>
+            <div class="metric-tile precision"><span class="metric-label">Precision</span><strong>—</strong><small>loading…</small></div>
+            <div class="metric-tile recall"><span class="metric-label">Recall</span><strong>—</strong><small>loading…</small></div>
+            <div class="metric-tile f1"><span class="metric-label">F1-score</span><strong>—</strong><small>loading…</small></div>
+            <div class="metric-tile errors"><span class="metric-label">Errors</span><strong>—</strong><small>loading…</small></div>
+          </div>
+
+          <div class="nb-eval-lower">
+            <div class="confusion-panel">
+              <div class="subcard-head">
+                <h4>Confusion Matrix</h4>
+                <p>Actual classes are rows; predicted classes are columns. Spam is the positive class.</p>
+              </div>
+              <div id="nbConfusionMatrix">
+                <p class="small-note">Loading confusion matrix…</p>
+              </div>
+            </div>
+            <div class="eval-summary-panel">
+              <h4>What these results say</h4>
+              <p class="eval-summary-text" id="nbEvalSummary">Loading actual Naive Bayes predictions…</p>
+              <dl class="eval-count-grid" id="nbEvalCounts"></dl>
+              <p class="eval-source-note" id="nbEvalFootnote">Positive class = Spam. These metrics use labeled test predictions only.</p>
+              <div class="eval-downloads">
+                <a class="button button-ghost button-small" href="/download/naive-bayes-evaluation">Evaluation JSON</a>
+                <a class="button button-ghost button-small" href="/download/naive-bayes-test-predictions">Test predictions CSV</a>
+                <a class="button button-ghost button-small" href="/download/naive-bayes-confusion-matrix">Confusion matrix CSV</a>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card table-card misclassified-card" id="nbMisclassifiedCard">
+          <div class="card-head misclassified-head">
+            <div>
+              <h3>Test messages behind each confusion-matrix cell</h3>
+              <p>All labeled evaluation records, grouped by outcome. Use the filters to see exactly which messages are TP, FN, FP or TN. Incorrect predictions are marked INCORRECT.</p>
+            </div>
+            <div class="misclassified-actions">
+              <span class="tag tag-red" id="nbMisclassifiedSummary">loading…</span>
+              <a class="button button-ghost button-small" href="/download/naive-bayes-misclassified">Incorrect only CSV</a>
+              <a class="button button-ghost button-small" href="/download/naive-bayes-test-predictions">All test predictions CSV</a>
+            </div>
+          </div>
+          <div class="outcome-filter-panel" id="nbOutcomeFilters" role="group" aria-label="Filter labeled test messages by confusion-matrix cell">
+            <span class="outcome-filter-label">Show</span>
+            <button class="outcome-filter-btn active" type="button" data-outcome-filter="all">All</button>
+            <button class="outcome-filter-btn" type="button" data-outcome-filter="TP">TP</button>
+            <button class="outcome-filter-btn" type="button" data-outcome-filter="FN">FN</button>
+            <button class="outcome-filter-btn" type="button" data-outcome-filter="FP">FP</button>
+            <button class="outcome-filter-btn" type="button" data-outcome-filter="TN">TN</button>
+            <button class="outcome-filter-btn" type="button" data-outcome-filter="incorrect">Incorrect only</button>
+          </div>
+          <div class="table-wrap" id="nbMisclassifiedWrap">
+            <p class="small-note">Loading labeled evaluation records…</p>
+          </div>
+          <p class="small-note" id="nbMisclassifiedNote"></p>
+        </div>
+
+        <div class="stat-strip">
+          <div class="stat-card"><span>Labelled messages</span><strong id="metaLabeled">—</strong><small>exactly 100 expected</small></div>
+          <div class="stat-card"><span>Class balance</span><strong id="metaBalance">—</strong><small>spam / not spam</small></div>
+          <div class="stat-card"><span>Unlabelled messages</span><strong id="metaUnlabeled">—</strong><small>prediction only, never trained</small></div>
+          <div class="stat-card"><span>Split</span><strong id="metaSplit">—</strong><small>train / validation / test</small></div>
+        </div>
+
+        <div class="card table-card">
+          <div class="card-head">
+            <div><h3>Model comparison</h3><p>Training, validation, 5-fold CV and final labeled evaluation accuracy (held-out test split + supplementary labeled challenge records).</p></div>
+            <span class="tag tag-blue">random_state = 42</span>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table" id="metricsTable">
+              <thead>
+                <tr>
+                  <th>Model</th>
+                  <th>Features</th>
+                  <th>Train</th>
+                  <th>Validation</th>
+                  <th>5-fold CV</th>
+                  <th>Test</th>
+                  <th>Precision</th>
+                  <th>Recall</th>
+                  <th>F1</th>
+                  <th>Errors</th>
+                </tr>
+              </thead>
+              <tbody><tr><td colspan="10" class="empty-cell">Loading evaluation from Python…</td></tr></tbody>
+            </table>
+          </div>
+          <p class="small-note">The test split and supplementary labeled challenge records are never used for vocabulary, IDF fitting, calibration or model selection. CV runs on the 80 train + validation rows.</p>
+        </div>
+
+        <div class="card table-card vocab-card" id="tfidf-vocab" aria-labelledby="tfidfVocabTitle">
+          <div class="card-head vocab-head">
+            <div>
+              <span class="eyebrow">Fitted vectorizer inspection</span>
+              <h3 id="tfidfVocabTitle">TfidfVectorizer — complete vocabulary vector</h3>
+              <p>Every term learned in the fitted <code>vocabulary_</code> dictionary, ordered by feature index, with the aligned <code>idf_</code> value and both linear models' learned weights. Logistic Regression and Linear SVM are fitted on the same 80 train + validation messages and share this vocabulary.</p>
+            </div>
+            <div class="vocab-actions">
+              <span class="tag tag-blue" id="tfidfVocabSummary">loading…</span>
+              <a class="button button-ghost button-small" href="/download/tfidf-vocabulary">Download vocabulary CSV</a>
+            </div>
+          </div>
+          <div class="vocab-meta" id="tfidfVocabMeta" aria-live="polite"></div>
+          <div class="vocab-toolbar">
+            <label class="outcome-filter-label" for="tfidfVocabSearch">Filter terms</label>
+            <input type="search" id="tfidfVocabSearch" placeholder="Search the vocabulary (e.g. prize, bank, 0300)…" autocomplete="off" spellcheck="false">
+            <button class="button button-ghost button-small" id="tfidfVocabClear" type="button">Show all</button>
+            <span class="vocab-count" id="tfidfVocabCount" role="status" aria-live="polite"></span>
+          </div>
+          <div class="table-wrap vocab-table-wrap" id="tfidfVocabWrap">
+            <p class="small-note">Loading complete TF-IDF vocabulary…</p>
+          </div>
+          <details class="vocab-raw" id="tfidfVocabRaw">
+            <summary>Show raw fitted vectors: vocabulary_ dictionary and idf_ array</summary>
+            <div class="vocab-raw-grid">
+              <div>
+                <div class="vocab-raw-label">vectorizer.vocabulary_ (term → index)</div>
+                <pre class="vocab-raw-pre" id="tfidfVocabDict"></pre>
+              </div>
+              <div>
+                <div class="vocab-raw-label">vectorizer.idf_ (index → IDF)</div>
+                <pre class="vocab-raw-pre" id="tfidfVocabIdf"></pre>
+              </div>
+            </div>
+          </details>
+          <p class="small-note" id="tfidfVocabNote"></p>
+        </div>
+
+        <div class="card table-card metric-definitions" id="metricDefinitions">
+          <div class="card-head">
+            <div>
+              <h3>Metric definitions</h3>
+              <p>How each evaluation number is calculated. Spam is the positive class.</p>
+            </div>
+            <span class="tag tag-blue">Scikit-learn + safe division</span>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table definition-table">
+              <thead><tr><th style="width:130px">Metric</th><th>Description</th></tr></thead>
+              <tbody>
+                <tr><td><strong>Accuracy</strong></td><td>Overall correct predictions. Formula: <code>(TP + TN) / Total Predictions</code></td></tr>
+                <tr><td><strong>Precision</strong></td><td>Correctness of Spam predictions. Formula: <code>TP / (TP + FP)</code></td></tr>
+                <tr><td><strong>Recall</strong></td><td>Ability to detect actual Spam. Formula: <code>TP / (TP + FN)</code></td></tr>
+                <tr><td><strong>F1-score</strong></td><td>Balance between Precision and Recall. Formula: <code>2 &times; (Precision &times; Recall) / (Precision + Recall)</code></td></tr>
+                <tr><td><strong>Errors</strong></td><td>Total incorrect predictions. Formula: <code>FP + FN</code>. Error rate: <code>(Errors / Total Predictions) &times; 100</code></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="small-note">The actual dashboard above is recalculated from the existing Naive Bayes model's labeled evaluation predictions (original held-out test split plus supplementary labeled challenge records) by <code>evaluate_models.py</code> using scikit-learn's <code>accuracy_score</code>, <code>precision_score</code>, <code>recall_score</code>, <code>f1_score</code> and <code>confusion_matrix</code>. Precision, recall and F1 use <code>zero_division=0</code>; error rate is guarded when there are no predictions. Unlabeled data is never included.</p>
+        </div>
+
+        <div class="card educational-example" id="educationalExample">
+          <div class="edu-head">
+            <span class="tag tag-amber">Educational example only — not actual model results</span>
+            <h3>Worked example: how to read the metrics</h3>
+            <p>These made-up numbers exist only to explain the formulas. They are completely separate from this project's actual Naive Bayes results shown above.</p>
+          </div>
+          <div class="edu-grid">
+            <div class="edu-confusion">
+              <h4>Given: 100 total emails</h4>
+              <table class="edu-table" aria-label="Educational confusion matrix example">
+                <thead><tr><th></th><th>Predicted Spam</th><th>Predicted Not Spam</th></tr></thead>
+                <tbody>
+                  <tr><th scope="row">Actual Spam</th><td><b>40</b>TP</td><td><b>10</b>FN</td></tr>
+                  <tr><th scope="row">Actual Not Spam</th><td><b>5</b>FP</td><td><b>45</b>TN</td></tr>
+                </tbody>
+              </table>
+              <p class="edu-counts">Given counts: TP = 40, TN = 45, FP = 5, FN = 10, Total = 100, Errors = 15</p>
+            </div>
+            <div class="edu-metrics">
+              <div class="edu-metric"><span>Accuracy</span><strong>85%</strong><small>(40 + 45) / 100</small></div>
+              <div class="edu-metric"><span>Precision</span><strong>88.89%</strong><small>40 / (40 + 5)</small></div>
+              <div class="edu-metric"><span>Recall</span><strong>80%</strong><small>40 / (40 + 10)</small></div>
+              <div class="edu-metric"><span>F1-score</span><strong>84.21%</strong><small>2 &times; (0.8889 &times; 0.80) / (0.8889 + 0.80)</small></div>
+              <div class="edu-metric errors"><span>Errors</span><strong>15</strong><small>FP + FN = 5 + 10; error rate = 15 / 100 = 15%</small></div>
+            </div>
+          </div>
+          <p class="edu-disclaimer">Educational example only. The real conclusions for this project must always come from the actual Naive Bayes dashboard above, which is computed from real labeled evaluation predictions.</p>
+        </div>
+
+        <div class="split-grid">
+          <div class="card detail-card">
+            <span class="eyebrow">Why the pipeline matters</span>
+            <h3>No vocabulary leakage</h3>
+            <p>Every model is a scikit-learn <code>Pipeline</code>. The vectorizer is fitted inside the training split or CV fold, not before the split. Test messages and supplementary challenge records cannot influence the vocabulary or IDF values.</p>
+          </div>
+          <div class="card detail-card">
+            <span class="eyebrow">How SVM confidence works</span>
+            <h3>Margin first, calibration second</h3>
+            <p>LinearSVC produces a decision score, not a probability. The project wraps it in <code>CalibratedClassifierCV</code> so the dashboard can show a comparable confidence. The explanation still displays the raw score and margin.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="backend">
+        <div class="section-head">
+          <div>
+            <span class="eyebrow">Where the Python code lives</span>
+            <h2>Backend map for the classroom</h2>
+            <p>Each classification algorithm has its own file so it can be opened and explained without scrolling through the whole application.</p>
+          </div>
+          <span class="tag tag-teal">readable by design</span>
+        </div>
+
+        <div class="module-grid">
+          <div class="module-card"><span class="module-index">01</span><h3>data_loader.py</h3><p>Reads both CSV files, validates counts and duplicates, then creates the stratified 60/20/20 split.</p></div>
+          <div class="module-card"><span class="module-index">02</span><h3>preprocessing.py</h3><p>Lowercase text and tokenize Unicode words of two or more characters. Negation tokens are preserved.</p></div>
+          <div class="module-card"><span class="module-index">03</span><h3>naive_bayes_classifier.py</h3><p>CountVectorizer + MultinomialNB. Comments explain priors, likelihoods and Laplace smoothing.</p></div>
+          <div class="module-card"><span class="module-index">04</span><h3>logistic_regression_classifier.py</h3><p>TfidfVectorizer + LogisticRegression. Comments explain the logit, weights and sigmoid probability.</p></div>
+          <div class="module-card"><span class="module-index">05</span><h3>linear_svm_classifier.py</h3><p>TfidfVectorizer + calibrated LinearSVC. Comments explain hinge loss, margin and confidence calibration.</p></div>
+          <div class="module-card"><span class="module-index">06</span><h3>explainer.py</h3><p>Reads actual fitted likelihoods/coefficients and builds the token, feature, score and push tables returned by the API.</p></div>
+          <div class="module-card"><span class="module-index">07</span><h3>evaluate_models.py</h3><p>Trains all models, runs 5-fold CV, evaluates the test split plus supplementary labeled challenge records, saves joblib models and writes result CSVs.</p></div>
+          <div class="module-card"><span class="module-index">08</span><h3>spam_app/api.py</h3><p>Small Flask routes. <code>/api/predict</code> asks the selected Python classifier for its explanation JSON.</p></div>
+        </div>
+
+        <div class="note-card">
+          <strong>Important:</strong> this browser page does not contain machine-learning weights. The JavaScript in
+          <code>web/app.js</code> only calls Flask and renders the response. That is why the result remains blank until
+          the Python server is running on <code>http://127.0.0.1:5000</code>.
+        </div>
+      </section>
+
+      <section class="section" id="data">
+        <div class="section-head">
+          <div>
+            <span class="eyebrow">Separate CSV files</span>
+            <h2>Datasets you can inspect in class</h2>
+            <p>The datasets are no longer hidden inside the HTML. Open them in Excel, LibreOffice or pandas and show the split before running the models.</p>
+          </div>
+        </div>
+        <div class="data-grid">
+          <div class="card data-card">
+            <div class="data-head"><span class="tag tag-red">100 rows</span><h3>sms_labeled_100.csv</h3></div>
+            <p>Exactly 50 spam and 50 not-spam messages. This is the only file used for training, validation, CV and testing.</p>
+            <div class="download-row"><a class="button button-ghost" href="/download/labeled">Download CSV</a><span class="mono">data/sms_labeled_100.csv</span></div>
+          </div>
+          <div class="card data-card">
+            <div class="data-head"><span class="tag tag-blue">50 rows</span><h3>sms_unlabeled_50.csv</h3></div>
+            <p>Fifty prediction-only messages with no labels. The evaluation script writes their three model predictions to <code>outputs/unlabeled_predictions.csv</code>.</p>
+            <div class="download-row"><a class="button button-ghost" href="/download/unlabeled">Download CSV</a><span class="mono">data/sms_unlabeled_50.csv</span></div>
+          </div>
+        </div>
+        <div class="note-card" style="margin-top:16px">
+          <strong>To retrain after editing a CSV:</strong> run
+          <code>.venv\Scripts\python.exe evaluate_models.py</code> from the <code>spam_checker</code> folder.
+          The dashboard loads the saved joblib pipelines on its next request.
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <span><strong>Pakistani SMS Spam Detection</strong> · Flask + scikit-learn teaching lab</span>
+      <span><a href="/offline-lab" style="margin-right:14px">Original JavaScript lab</a><span class="mono">http://127.0.0.1:5000</span></span>
+    </div>
+  </footer>
+
+  <noscript>
+    <div class="noscript">This dashboard needs JavaScript to call the local Flask API.</div>
+  </noscript>
+  <script src="/static/app.js"></script>
+</body>
+</html>

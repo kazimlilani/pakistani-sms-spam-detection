@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.py[cod]
+models/*.joblib
+models/metadata.json
+outputs/*.csv
+outputs/*.json
+outputs/*.log
+.DS_Store
