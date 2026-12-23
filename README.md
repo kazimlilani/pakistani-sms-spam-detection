@@ -16,6 +16,8 @@ The datasets are now separate CSV files, each algorithm has its **own Python fil
 
 ## 1. Quick start (Windows)
 
+> **PDF guide:** [How to Clone and Run Locally](docs/How_to_Clone_and_Run_Locally.pdf) — step-by-step setup for a fresh PC (prerequisites, clone, virtual environment, dependencies, evaluation, server and troubleshooting).
+
 Requires **Python 3.10+**. The project folder already contains a working `.venv` in this workspace. From PowerShell:
 
 ```powershell
