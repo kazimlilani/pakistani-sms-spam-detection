@@ -17,6 +17,8 @@ The datasets are now separate CSV files, each algorithm has its **own Python fil
 ## 1. Quick start (Windows)
 
 > **PDF guide:** [How to Clone and Run Locally](docs/How_to_Clone_and_Run_Locally.pdf) — step-by-step setup for a fresh PC (prerequisites, clone, virtual environment, dependencies, evaluation, server and troubleshooting).
+>
+> **Class quiz:** [Confusion Matrix Quiz](docs/Confusion_Matrix_Quiz.pdf) (1 page, 20 marks) · [Answer Key](docs/Confusion_Matrix_Quiz_Answer_Key.pdf) (teacher copy)
 
 Requires **Python 3.10+**. The project folder already contains a working `.venv` in this workspace. From PowerShell:
 
